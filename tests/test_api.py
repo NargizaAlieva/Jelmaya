@@ -1,9 +1,11 @@
 import io
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from backend import health
 from backend.api import app
 
 client = TestClient(app)
@@ -50,6 +52,17 @@ def test_point_uses_latest_run_by_default(runs):
 )
 def test_bad_requests(runs, url, status):
     assert client.get(url).status_code == status
+
+
+def test_health_reports_stale_data(runs, monkeypatch):
+    moment = datetime(2026, 12, 31, 6, tzinfo=timezone.utc)
+    monkeypatch.setattr(health, "current_time", lambda: moment)
+    assert client.get("/api/health").json() == {"ok": True, "problem": None, "age_hours": 12.0}
+
+    monkeypatch.setattr(health, "current_time", lambda: moment + timedelta(hours=9))
+    response = client.get("/api/health")
+    assert response.status_code == 503
+    assert "устарел" in response.json()["problem"]
 
 
 def test_no_data_yet(empty_data):

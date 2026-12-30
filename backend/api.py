@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from backend import forecast, storage
+from backend import forecast, health, storage
 
 app = FastAPI(title="Jelmaya API")
 
@@ -19,6 +19,16 @@ def handle_not_found(request: Request, error: LookupError):
 def get_runs(response: Response):
     response.headers["Cache-Control"] = "no-cache"
     return [{"id": run_id, **storage.load_meta(run_id)} for run_id in storage.list_runs()]
+
+
+@app.get("/api/health")
+def get_health(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    problem = health.data_problem()
+    age = health.data_age_hours()
+    if problem:
+        response.status_code = 503
+    return {"ok": problem is None, "problem": problem, "age_hours": age and round(age, 1)}
 
 
 @app.get("/api/layers/{run_id}/{layer}/{step}.png")
