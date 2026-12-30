@@ -29,7 +29,11 @@ def publish_run(run, warmer=0.0):
 
 @pytest.fixture
 def empty_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "RAW_DIR", tmp_path / "raw")
     monkeypatch.setattr(config, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setattr(config, "ARCHIVE_DIR", tmp_path / "archive")
+    monkeypatch.setattr(config, "LOCK_FILE", tmp_path / "update.lock")
     return config.RUNS_DIR
 
 

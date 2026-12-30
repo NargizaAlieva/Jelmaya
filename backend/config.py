@@ -3,6 +3,8 @@ from pathlib import Path
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 RAW_DIR = DATA_DIR / "raw"
 RUNS_DIR = DATA_DIR / "runs"
+ARCHIVE_DIR = DATA_DIR / "archive"
+LOCK_FILE = DATA_DIR / "update.lock"
 
 MODEL = "ifs"
 RESOLUTION = "0p1"
@@ -12,6 +14,8 @@ PARAMS = ("10u", "10v", "2t")
 STEPS = tuple(range(0, 73, 3))
 
 KEEP_RUNS = 2
+STALE_HOURS = 20
+MIN_FREE_GB = 2
 
 VARIABLES = {
     "10u": {"name": "u10", "units": "m/s", "offset": 0.0, "scale": 0.01},

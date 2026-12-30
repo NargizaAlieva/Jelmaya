@@ -2,7 +2,7 @@ import argparse
 import logging
 import shutil
 
-from backend import config
+from backend import archive, config, lock, storage
 from backend.processing import decode, encode
 from backend.processing.region import CENTRAL_ASIA, crop
 from backend.sources import ecmwf
@@ -10,6 +10,7 @@ from backend.sources import ecmwf
 log = logging.getLogger(__name__)
 
 TEMP_PREFIX = ".tmp-"
+PARTIAL_SUFFIX = ".part"
 
 
 def run_id(run):
@@ -55,6 +56,11 @@ def remove_temp_dirs(runs_dir):
         shutil.rmtree(path, ignore_errors=True)
 
 
+def remove_partial_downloads(raw_dir):
+    for path in raw_dir.glob(f"*{PARTIAL_SUFFIX}"):
+        path.unlink(missing_ok=True)
+
+
 def remove_old_runs(runs_dir, keep):
     runs = sorted(path for path in runs_dir.iterdir() if path.is_dir() and path.name.isdigit())
     for path in runs[:-keep]:
@@ -68,31 +74,41 @@ def remove_old_runs(runs_dir, keep):
 
 
 def update(keep_raw=False):
-    run = ecmwf.latest_run()
-    final_dir = config.RUNS_DIR / run_id(run)
-    if final_dir.exists():
-        log.info("Запуск %s уже обработан", run_id(run))
-        return final_dir
+    with lock.exclusive(config.LOCK_FILE):
+        publish_latest(keep_raw)
+        try:
+            archive.save_missing()
+        finally:
+            remove_old_runs(config.RUNS_DIR, config.KEEP_RUNS)
 
+
+def publish_latest(keep_raw):
+    run = ecmwf.latest_run()
+    published = storage.list_runs()
+    if published and published[0] >= run_id(run):
+        log.info("Новых запусков нет, последний: %s", published[0])
+        return
+
+    final_dir = config.RUNS_DIR / run_id(run)
     grib_path = config.RAW_DIR / f"{run_id(run)}.grib2"
+    partial_path = grib_path.with_name(grib_path.name + PARTIAL_SUFFIX)
     temp_dir = config.RUNS_DIR / f"{TEMP_PREFIX}{run_id(run)}"
     remove_temp_dirs(config.RUNS_DIR)
+    remove_partial_downloads(config.RAW_DIR)
     temp_dir.mkdir(parents=True)
 
     log.info("Скачиваю запуск %s", run_id(run))
     try:
-        ecmwf.download(run, grib_path)
+        ecmwf.download(run, partial_path)
         log.info("Обрабатываю %s", grib_path.name)
-        process(grib_path, temp_dir, run)
+        process(partial_path, temp_dir, run)
         temp_dir.rename(final_dir)
+        if keep_raw:
+            partial_path.replace(grib_path)
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
-        if not keep_raw:
-            grib_path.unlink(missing_ok=True)
-
-    remove_old_runs(config.RUNS_DIR, config.KEEP_RUNS)
+        partial_path.unlink(missing_ok=True)
     log.info("Готово: %s", final_dir)
-    return final_dir
 
 
 def main():

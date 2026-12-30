@@ -4,7 +4,7 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from backend import config, update
+from backend import archive, config, lock, storage, update
 from backend.processing import decode
 from backend.processing.region import Region
 
@@ -72,3 +72,56 @@ def test_only_newest_runs_are_kept(tmp_path):
     update.remove_old_runs(tmp_path, keep=2)
 
     assert sorted(p.name for p in tmp_path.iterdir()) == [".tmp-2026123012", "2026122912", "2026123000"]
+
+
+@pytest.fixture
+def small_forecast(empty_data, monkeypatch):
+    downloads = []
+
+    def download(run, target):
+        downloads.append(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"GRIB")
+
+    def process(path, run_dir, run):
+        assert path.exists()
+        write_run(path, run_dir, run, steps=(0, 3), region=REGION)
+
+    write_run = update.process
+    monkeypatch.setattr(decode, "iter_fields", lambda path: fake_fields([0, 3]))
+    monkeypatch.setattr(update.ecmwf, "latest_run", lambda: RUN)
+    monkeypatch.setattr(update.ecmwf, "download", download)
+    monkeypatch.setattr(update, "process", process)
+    return downloads
+
+
+def test_update_publishes_archives_and_cleans_up(small_forecast):
+    config.RAW_DIR.mkdir()
+    (config.RAW_DIR / "2026122900.grib2.part").touch()
+    (config.RAW_DIR / "mine.grib2").touch()
+
+    update.update()
+    update.update()
+
+    assert len(small_forecast) == 1
+    assert storage.list_runs() == ["2026123000"]
+    assert archive.archive_path("2026123000").exists()
+    assert [path.name for path in config.RAW_DIR.iterdir()] == ["mine.grib2"]
+
+
+def test_raw_file_is_kept_on_request(small_forecast):
+    update.update(keep_raw=True)
+    assert [path.name for path in config.RAW_DIR.iterdir()] == ["2026123000.grib2"]
+
+
+def test_lagging_mirror_does_not_bring_back_old_run(runs, small_forecast):
+    update.update()
+    assert small_forecast == []
+
+
+def test_second_update_is_refused_while_first_runs(small_forecast):
+    with lock.exclusive(config.LOCK_FILE):
+        with pytest.raises(lock.Busy):
+            update.update()
+    update.update()
+    assert len(small_forecast) == 1
