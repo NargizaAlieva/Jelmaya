@@ -1,7 +1,13 @@
-async function request(url) {
+import { locatePoint, readForecast } from "./point-data.js";
+
+const { BASE_URL, MODE } = import.meta.env;
+const FROM_FILES = MODE === "pages";
+const FILES = `${BASE_URL}data`;
+
+async function request(url, options) {
   let response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, options);
   } catch {
     throw new Error("Сервер прогноза не отвечает");
   }
@@ -14,22 +20,35 @@ async function request(url) {
 }
 
 export async function fetchRuns() {
-  return (await request("/api/runs")).json();
+  return (await request(FROM_FILES ? `${FILES}/runs.json` : "/api/runs", { cache: "no-cache" })).json();
 }
 
 export async function fetchOutline() {
-  return (await request("/outline.json")).json();
+  return (await request(`${BASE_URL}outline.json`)).json();
+}
+
+async function readPointFile(run, lat, lon) {
+  const point = locatePoint(run, lat, lon);
+  if (!point) throw new Error("Точка находится за пределами карты");
+  const response = await request(`${FILES}/${run.id}/points/${point.file}`);
+  return readForecast(run, point, await response.arrayBuffer());
+}
+
+function layerUrl(run, layer, step) {
+  if (FROM_FILES) return `${FILES}/${run}/${layer}_${String(step).padStart(3, "0")}.png`;
+  return `/api/layers/${run}/${layer}/${step}.png`;
 }
 
 export async function fetchPoint(run, lat, lon) {
-  const query = new URLSearchParams({ run, lat: lat.toFixed(4), lon: lon.toFixed(4) });
+  if (FROM_FILES) return readPointFile(run, lat, lon);
+  const query = new URLSearchParams({ run: run.id, lat: lat.toFixed(4), lon: lon.toFixed(4) });
   return (await request(`/api/point?${query}`)).json();
 }
 
 export function createImageLoader() {
   const cache = new Map();
   return (run, layer, step) => {
-    const url = `/api/layers/${run}/${layer}/${step}.png`;
+    const url = layerUrl(run, layer, step);
     if (!cache.has(url)) {
       const image = request(url)
         .then((response) => response.blob())

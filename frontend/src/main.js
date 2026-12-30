@@ -171,7 +171,7 @@ async function openPoint({ lng, lat }) {
     return;
   }
   try {
-    const forecast = await fetchPoint(state.run.id, lat, lng);
+    const forecast = await fetchPoint(state.run, lat, lng);
     if (request === state.pointRequest) panel.showForecast(forecast, state.run.run, currentStep());
   } catch (error) {
     if (request === state.pointRequest) panel.showError(error.message);
