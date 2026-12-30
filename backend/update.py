@@ -4,6 +4,7 @@ import shutil
 
 from backend import config
 from backend.processing import decode, encode
+from backend.processing.region import CENTRAL_ASIA, crop
 from backend.sources import ecmwf
 
 log = logging.getLogger(__name__)
@@ -15,13 +16,14 @@ def run_id(run):
     return run.strftime("%Y%m%d%H")
 
 
-def process(grib_path, run_dir, run, steps=config.STEPS):
+def process(grib_path, run_dir, run, steps=config.STEPS, region=CENTRAL_ASIA):
     grid = None
     writer = None
     seen = set()
     pending = {}
     try:
-        for field in decode.iter_fields(grib_path):
+        for global_field in decode.iter_fields(grib_path):
+            field = crop(global_field, region)
             if grid is None:
                 grid = field.grid
                 writer = encode.PointWriter(run_dir, grid, steps)

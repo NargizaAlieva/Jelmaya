@@ -6,8 +6,10 @@ import pytest
 
 from backend import config, update
 from backend.processing import decode
+from backend.processing.region import Region
 
 GRID = decode.Grid(width=4, height=2, north=45, west=-180, dx=90, dy=90)
+REGION = Region(south=-45, north=45, west=-90, east=90)
 RUN = datetime(2026, 12, 30, 0)
 
 
@@ -19,11 +21,13 @@ def fake_fields(steps, params=config.PARAMS):
 def test_process_writes_layers_and_meta(tmp_path, monkeypatch):
     monkeypatch.setattr(decode, "iter_fields", lambda path: fake_fields([0, 3]))
 
-    update.process("unused", tmp_path, RUN, steps=(0, 3))
+    update.process("unused", tmp_path, RUN, steps=(0, 3), region=REGION)
 
     meta = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
     assert meta["run"] == "2026-12-30T00:00Z"
     assert meta["steps"] == [0, 3]
+    assert (meta["grid"]["width"], meta["grid"]["west"]) == (3, -90)
+    assert np.load(tmp_path / "t2m.npy").shape == (2, 3, 2)
     assert len(list(tmp_path.glob("*.png"))) == 4
 
 
@@ -31,7 +35,7 @@ def test_process_rejects_incomplete_file(tmp_path, monkeypatch):
     monkeypatch.setattr(decode, "iter_fields", lambda path: fake_fields([0]))
 
     with pytest.raises(ValueError):
-        update.process("unused", tmp_path, RUN, steps=(0, 3))
+        update.process("unused", tmp_path, RUN, steps=(0, 3), region=REGION)
 
     assert not (tmp_path / "meta.json").exists()
 
