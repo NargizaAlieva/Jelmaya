@@ -1,0 +1,39 @@
+from datetime import datetime
+
+import pytest
+
+from backend.sources import ecmwf
+
+
+class FakeClient:
+    def __init__(self, source):
+        self.source = source
+
+    def latest(self, **request):
+        if self.source == "broken":
+            raise ConnectionError("down")
+        return datetime(2026, 12, 30, 0)
+
+    def retrieve(self, target, **request):
+        if self.source == "broken":
+            with open(target, "wb") as file:
+                file.write(b"partial")
+            raise ConnectionError("down")
+        with open(target, "ab") as file:
+            file.write(self.source.encode())
+
+
+def test_latest_run_uses_next_source():
+    run = ecmwf.latest_run(sources=("broken", "aws"), client_factory=FakeClient)
+    assert run == datetime(2026, 12, 30, 0)
+
+
+def test_download_drops_partial_file_before_retry(tmp_path):
+    target = tmp_path / "raw" / "run.grib2"
+    ecmwf.download(datetime(2026, 12, 30), target, ("broken", "aws"), FakeClient)
+    assert target.read_bytes() == b"aws"
+
+
+def test_all_sources_failing_raises():
+    with pytest.raises(RuntimeError):
+        ecmwf.latest_run(sources=("broken",), client_factory=FakeClient)
