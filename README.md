@@ -60,6 +60,12 @@ npm --prefix frontend run dev
 npm --prefix frontend test
 ```
 
+## Бесплатная демонстрация
+
+Сайт: https://nargizaalieva.github.io/Jelmaya/
+
+GitHub Actions (`.github/workflows/pages.yml`) четыре раза в день скачивает прогноз, собирает сайт и публикует его на GitHub Pages. Сервера нет, прогноз лежит в готовых файлах. Включить один раз: Settings → Pages → Source: GitHub Actions. Запустить вручную: Actions → Demo site → Run workflow. О сбоях GitHub пишет на почту.
+
 ## Сервер
 
 Нужен сервер с Ubuntu, 4 ГБ памяти, 40 ГБ диска и [Docker](https://docs.docker.com/engine/install/ubuntu/). Порты 80 и 443 должны быть открыты.
