@@ -58,6 +58,7 @@ function showNotice(message) {
 
 function useRun(run, moment) {
   state.run = run;
+  for (const button of layerButtons) button.disabled = !(button.dataset.layer in run.layers);
   state.index = nearestStepIndex(run.run, run.steps, moment);
   slider.max = run.steps.length - 1;
   const now = new Date();
@@ -133,7 +134,7 @@ async function showFrame() {
       values: run.layers[layer],
       vector: layer === "wind",
     });
-    state.particles.setField(windFieldFrom(wind, run.grid, run.layers.wind));
+    state.particles.show(windFieldFrom(wind, run.grid, run.layers.wind), PALETTES[layer].trails);
   } catch (error) {
     if (request !== state.frameRequest) return;
     stop();
@@ -205,7 +206,6 @@ function connectControls() {
   });
   playButton.addEventListener("click", () => (state.playing ? stop() : play()));
   for (const button of layerButtons) {
-    button.disabled = false;
     button.addEventListener("click", () => {
       state.layer = button.dataset.layer;
       renderLegend();
@@ -223,11 +223,11 @@ function freeArea() {
   return { top, bottom, left: margin, right: margin };
 }
 
-function trackFooterHeight() {
-  const footer = document.querySelector("footer");
+function trackHeight(name) {
+  const node = document.querySelector(name);
   new ResizeObserver(() => {
-    document.documentElement.style.setProperty("--footer-height", `${footer.offsetHeight + 16}px`);
-  }).observe(footer);
+    document.documentElement.style.setProperty(`--${name}-height`, `${node.offsetHeight + 16}px`);
+  }).observe(node);
 }
 
 setWorkerUrl(workerUrl);
@@ -239,7 +239,8 @@ layerButtons.forEach((button) => {
 find("year").textContent = new Date().getFullYear();
 find("open-about").addEventListener("click", () => find("about").showModal());
 find("close-point").addEventListener("click", closePoint);
-trackFooterHeight();
+trackHeight("header");
+trackHeight("footer");
 renderLegend();
 
 const basemap = await loadBasemap();

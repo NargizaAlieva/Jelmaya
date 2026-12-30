@@ -6,7 +6,6 @@ const TILE_SIZE = 512;
 const PIXELS_PER_PARTICLE = 260;
 const MAX_PARTICLES = 5000;
 const LINE_WIDTH = 1.5;
-const COLOR = [1, 1, 1, 0.9];
 
 const PROJECT = `
 uniform vec2 u_center;
@@ -70,6 +69,7 @@ export class ParticleCanvas {
     this.origin = { x: this.mesh.vertices[0], y: this.mesh.vertices[1] };
     this.particles = new Particles(this.origin);
     this.field = null;
+    this.color = [1, 1, 1, 1];
     this.running = false;
     this.request = null;
     this.draw = this.draw.bind(this);
@@ -127,8 +127,9 @@ export class ParticleCanvas {
     gl.enable(gl.STENCIL_TEST);
   }
 
-  setField(field) {
+  show(field, color) {
     this.field = field;
+    this.color = color;
     this.schedule();
   }
 
@@ -216,7 +217,7 @@ export class ParticleCanvas {
     gl.useProgram(this.trail);
     this.setView(this.trailUniforms, view, size);
     gl.uniform1f(this.trailUniforms.u_width, LINE_WIDTH);
-    gl.uniform4fv(this.trailUniforms.u_color, COLOR);
+    gl.uniform4fv(this.trailUniforms.u_color, this.color);
     gl.stencilFunc(gl.EQUAL, 1, 1);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     gl.bindVertexArray(this.trailArray);

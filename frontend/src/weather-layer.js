@@ -35,8 +35,9 @@ void main() {
   vec2 raw = mix(vec2(u_values.x), vec2(u_values.y), texture(u_data, texel).rg);
   float value = u_vector ? length(raw) : raw.x;
   float position = clamp((value - u_palette.x) / (u_palette.y - u_palette.x), 0.0, 1.0);
-  vec3 shade = texture(u_ramp, vec2((position * 255.0 + 0.5) / 256.0, 0.5)).rgb;
-  color = vec4(shade * u_opacity, u_opacity);
+  vec4 shade = texture(u_ramp, vec2((position * 255.0 + 0.5) / 256.0, 0.5));
+  float alpha = shade.a * u_opacity;
+  color = vec4(shade.rgb * alpha, alpha);
 }`;
 
 const UNIFORMS = [

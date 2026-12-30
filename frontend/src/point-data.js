@@ -5,6 +5,17 @@ export function locatePoint({ grid, block }, lat, lon) {
   return { row, col, file: `${Math.floor(row / block)}_${Math.floor(col / block)}.bin` };
 }
 
+const DETAILS = {
+  wind_gust: ["gust", 1],
+  precipitation: ["precipitation", 1],
+  cloud_cover: ["cloud", 0],
+  pressure: ["pressure", 1],
+};
+
+function round(value, digits) {
+  return Number(value.toFixed(digits));
+}
+
 function windOf(u, v) {
   const speed = Math.round(Math.hypot(u, v) * 10) / 10;
   if (speed === 0) return { wind_speed: 0, wind_direction: null };
@@ -22,11 +33,15 @@ export function readForecast(run, { row, col }, buffer) {
     const cell = (names.indexOf(name) * height + (row % block)) * width + (col % block);
     return values.getInt16((cell * steps.length + index) * 2, true) * variables[name].scale;
   };
+  const known = Object.entries(DETAILS).filter(([, [name]]) => name in variables);
   return {
     hours: steps.map((step, index) => ({
       step,
       temperature: Math.round(value("t2m", index) * 10) / 10,
       ...windOf(value("u10", index), value("v10", index)),
+      ...Object.fromEntries(
+        known.map(([field, [name, digits]]) => [field, round(value(name, index), digits)]),
+      ),
     })),
   };
 }

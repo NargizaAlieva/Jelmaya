@@ -71,6 +71,7 @@ header {
   display: flex;
   align-items: center;
   gap: 16px;
+  max-width: calc(100% - 450px);
 }
 
 h1 {
@@ -80,11 +81,12 @@ h1 {
 
 .layers {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 #notice {
-  top: 76px;
+  top: calc(var(--header-height, 60px) + 4px);
   left: 12px;
   max-width: min(360px, calc(100vw - 24px));
   border-color: #b7791f;
@@ -93,7 +95,7 @@ h1 {
 #point {
   top: 12px;
   right: 12px;
-  width: 270px;
+  width: 414px;
   max-height: calc(100vh - 170px);
   display: flex;
   flex-direction: column;
@@ -136,6 +138,8 @@ th {
 }
 
 thead th {
+  font-size: 12px;
+  z-index: 1;
   position: sticky;
   top: 0;
   background: #ffffff;
@@ -153,6 +157,12 @@ td {
 
 .value {
   text-align: right;
+}
+
+.note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .arrow {
@@ -273,7 +283,7 @@ dialog h2 {
   }
 
   #point {
-    top: 76px;
+    top: calc(var(--header-height, 60px) + 4px);
     left: 12px;
     right: 12px;
     width: auto;
@@ -286,6 +296,27 @@ dialog h2 {
 
   header {
     right: 12px;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    max-width: none;
+  }
+
+  .layers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .layers button {
+    padding: 4px;
+  }
+
+  #point th,
+  #point td {
+    padding: 4px 2px;
+  }
+
+  thead th {
+    font-size: 11px;
   }
 }

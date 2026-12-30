@@ -2,6 +2,11 @@ import { compassPoint } from "./geo.js";
 import { PALETTES, colorAt, textColorOn } from "./palettes.js";
 import { formatDay, formatHour, stepDate } from "./time.js";
 
+const COLUMNS = ["Время", "°C", "Ветер", "Порыв", "Откуда", "Осадки", "Облака", "гПа"];
+const NOTE =
+  "Ветер и порывы в м/с, осадки в мм за 3 часа, облачность в %. " +
+  "Порыв: самый сильный за последний час. Давление: на уровне моря.";
+
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -9,9 +14,15 @@ function element(tag, className, text) {
   return node;
 }
 
-function colored(palette, value, text) {
+function numberCell(value, digits) {
+  if (value === undefined) return element("td", "value", "–");
+  return element("td", "value", value.toFixed(digits));
+}
+
+function colored(palette, value, digits) {
+  const cell = numberCell(value, value === 0 ? 0 : digits);
+  if (value === undefined) return cell;
   const color = colorAt(palette, value);
-  const cell = element("td", "value", text);
   cell.style.backgroundColor = `rgb(${color.join(" ")})`;
   cell.style.color = textColorOn(color);
   return cell;
@@ -30,7 +41,7 @@ function directionCell(degrees) {
 function buildTable(forecast, runTime) {
   const table = element("table");
   const head = element("tr");
-  for (const title of ["Время", "°C", "м/с", "Откуда"]) {
+  for (const title of COLUMNS) {
     const cell = element("th", "", title);
     cell.scope = "col";
     head.append(cell);
@@ -46,7 +57,7 @@ function buildTable(forecast, runTime) {
     if (currentDay !== day) {
       const row = element("tr", "day");
       const cell = element("th", "", currentDay);
-      cell.colSpan = 4;
+      cell.colSpan = COLUMNS.length;
       cell.scope = "colgroup";
       row.append(cell);
       body.append(row);
@@ -56,9 +67,13 @@ function buildTable(forecast, runTime) {
     row.dataset.step = hour.step;
     row.append(
       element("td", "", formatHour(date)),
-      colored(PALETTES.temperature, hour.temperature, hour.temperature.toFixed(0).replace("-0", "0")),
-      colored(PALETTES.wind, hour.wind_speed, hour.wind_speed.toFixed(1)),
+      colored(PALETTES.temperature, Math.round(hour.temperature) + 0, 0),
+      colored(PALETTES.wind, hour.wind_speed, 1),
+      colored(PALETTES.gust, hour.wind_gust, 1),
       directionCell(hour.wind_direction),
+      colored(PALETTES.precipitation, hour.precipitation, 1),
+      numberCell(hour.cloud_cover, 0),
+      numberCell(hour.pressure, 0),
     );
     body.append(row);
   }
@@ -88,7 +103,7 @@ export class PointPanel {
   }
 
   showForecast(forecast, runTime, step) {
-    this.content.replaceChildren(buildTable(forecast, runTime));
+    this.content.replaceChildren(buildTable(forecast, runTime), element("p", "note", NOTE));
     this.highlight(step);
     const current = this.content.querySelector(".current");
     if (current) this.content.scrollTop = current.offsetTop - this.content.clientHeight / 3;

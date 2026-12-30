@@ -25,3 +25,14 @@ test("values are read from a narrow edge block", () => {
     { step: 3, temperature: 12.3, wind_speed: 0, wind_direction: null },
   ]);
 });
+
+test("new variables appear when the run has them", () => {
+  const run = { ...RUN, variables: { ...RUN.variables, pressure: { scale: 0.1 }, cloud: { scale: 1 } } };
+  const values = new Int16Array(5 * 4 * 2);
+  values.set([10253, 9987], 3 * 8);
+  values.set([40, 100], 4 * 8);
+  const { hours } = readForecast(run, { row: 0, col: 0 }, values.buffer);
+  assert.deepEqual(hours.map((hour) => hour.pressure), [1025.3, 998.7]);
+  assert.deepEqual(hours.map((hour) => hour.cloud_cover), [40, 100]);
+  assert.equal("precipitation" in hours[0], false);
+});

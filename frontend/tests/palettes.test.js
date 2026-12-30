@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PALETTES, colorAt, paletteRange, rampPixels, textColorOn } from "../src/palettes.js";
+import { PALETTES, colorAt, paletteRange, rampPixels, shadeAt, textColorOn } from "../src/palettes.js";
 
 test("colors match stops and blend between them", () => {
   const palette = { stops: [[0, "#000000"], [10, "#ffffff"]] };
@@ -20,9 +20,16 @@ test("ramp starts and ends with the edge colors", () => {
   for (const palette of Object.values(PALETTES)) {
     const [low, high] = paletteRange(palette);
     const pixels = rampPixels(palette);
-    assert.deepEqual([...pixels.slice(0, 3)], colorAt(palette, low));
-    assert.deepEqual([...pixels.slice(-4, -1)], colorAt(palette, high));
+    assert.deepEqual([...pixels.slice(0, 4)], shadeAt(palette, low));
+    assert.deepEqual([...pixels.slice(-4)], shadeAt(palette, high));
   }
+});
+
+test("transparent colors are shown over white in the table", () => {
+  const palette = { stops: [[0, "#00000000"], [10, "#000000ff"]] };
+  assert.deepEqual(shadeAt(palette, 0), [0, 0, 0, 0]);
+  assert.deepEqual(colorAt(palette, 0), [255, 255, 255]);
+  assert.deepEqual(colorAt(palette, 10), [0, 0, 0]);
 });
 
 test("text stays readable on light and dark colors", () => {
