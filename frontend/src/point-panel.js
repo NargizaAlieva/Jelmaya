@@ -1,5 +1,6 @@
 import { compassPoint } from "./geo.js";
 import { PALETTES, colorAt, textColorOn } from "./palettes.js";
+import { summarize } from "./summary.js";
 import { formatDay, formatHour, stepDate } from "./time.js";
 
 const COLUMNS = ["Время", "°C", "Ветер", "Порыв", "Откуда", "Осадки", "Облака", "гПа"];
@@ -81,6 +82,26 @@ function buildTable(forecast, runTime) {
   return table;
 }
 
+function buildSummary(forecast, runTime) {
+  const box = element("div", "summary");
+  for (const { day, text, warning } of summarize(forecast, runTime, new Date())) {
+    const line = element("p");
+    line.append(element("strong", "", `${day}: `), text);
+    if (warning) line.append(" ", element("strong", "warning", warning));
+    box.append(line);
+  }
+  return box;
+}
+
+function correctionNote({ station, distance_km: distance, temperature, wind }) {
+  const signed = (value) => `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(1)}`;
+  const shifts = [];
+  if (temperature) shifts.push(`температура ${signed(temperature)} °C`);
+  if (wind) shifts.push(`ветер ${signed(wind)} м/с`);
+  const text = `Прогноз ECMWF уточнён по станции ${station} (${distance} км): ${shifts.join(", ")}.`;
+  return element("p", "note", text);
+}
+
 export class PointPanel {
   constructor(root) {
     this.root = root;
@@ -103,10 +124,12 @@ export class PointPanel {
   }
 
   showForecast(forecast, runTime, step) {
-    this.content.replaceChildren(buildTable(forecast, runTime), element("p", "note", NOTE));
+    const parts = [buildSummary(forecast, runTime)];
+    if (forecast.correction) parts.push(correctionNote(forecast.correction));
+    parts.push(buildTable(forecast, runTime), element("p", "note", NOTE));
+    this.content.replaceChildren(...parts);
     this.highlight(step);
-    const current = this.content.querySelector(".current");
-    if (current) this.content.scrollTop = current.offsetTop - this.content.clientHeight / 3;
+    this.content.scrollTop = 0;
   }
 
   highlight(step) {
