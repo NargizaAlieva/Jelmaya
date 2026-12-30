@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 /data/
+.env
 /download_wind.py
 /check_wind.py
 .claude/

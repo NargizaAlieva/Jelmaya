@@ -9,7 +9,7 @@ python -m venv .venv
 ```
 
 ```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
 ## Обновление данных
@@ -17,6 +17,14 @@ python -m venv .venv
 ```powershell
 .venv\Scripts\python -m backend.update
 ```
+
+Чтобы данные обновлялись сами, пока открыто окно:
+
+```powershell
+.venv\Scripts\python -m backend.scheduler
+```
+
+Каждый прогноз сохраняется в `data/archive/ГГГГ/ММ/` (около 8 МБ, до 12 ГБ в год). Архив не удаляется автоматически. Прочитать запуск: `backend.archive.load_run("2026123006")`, значения нужно умножить на `scale` из метаданных.
 
 ## Запуск API
 
@@ -51,6 +59,39 @@ npm --prefix frontend run dev
 ```powershell
 npm --prefix frontend test
 ```
+
+## Сервер
+
+Нужен сервер с Ubuntu, 4 ГБ памяти, 40 ГБ диска и [Docker](https://docs.docker.com/engine/install/ubuntu/). Порты 80 и 443 должны быть открыты.
+
+```bash
+git clone https://github.com/NargizaAlieva/Jelmaya.git
+cd Jelmaya
+cp .env.example .env
+nano .env
+docker compose up -d --build
+```
+
+Настройки в `.env`:
+
+- `SITE_ADDRESS`: домен, например `example.com`. HTTPS включится сам, когда домен указывает на сервер. Значение `:80` открывает сайт по IP-адресу без HTTPS.
+- `TELEGRAM_TOKEN`: токен бота от [@BotFather](https://t.me/BotFather).
+- `TELEGRAM_CHAT_ID`: номер чата. Напишите боту любое сообщение и возьмите `chat.id` из ответа `https://api.telegram.org/bot<ТОКЕН>/getUpdates`.
+
+Файл `.env` хранит секреты, в git он не попадает. После его изменения снова выполните `docker compose up -d`.
+
+Первый прогноз появится через несколько минут. Полезные команды:
+
+```bash
+docker compose logs -f updater
+docker compose exec updater python -m backend.notify
+docker compose cp updater:/app/data/archive ./archive
+git pull && docker compose up -d --build
+```
+
+Они показывают журнал обновлений, отправляют проверочное сообщение, копируют архив и устанавливают новую версию.
+
+Сообщения приходят, если обновление не удалось три раза подряд, прогноз старше 20 часов, API не отвечает или на диске меньше 2 ГБ. О полном отключении сервера он сам сообщить не может: для этого подключите внешнюю проверку адреса `/api/health`. Он отвечает кодом 200, когда прогноз свежий, и 503, когда нет.
 
 ## Источник данных
 

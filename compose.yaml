@@ -1,0 +1,53 @@
+name: jelmaya
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: deploy/backend.Dockerfile
+  image: jelmaya-backend
+  init: true
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  api:
+    <<: *backend
+    volumes:
+      - data:/app/data:ro
+    depends_on:
+      - updater
+
+  updater:
+    <<: *backend
+    command: python -m backend.scheduler
+    environment:
+      API_HEALTH_URL: http://api:8000/api/health
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - data:/app/data
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    image: jelmaya-web
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - certificates:/data
+    depends_on:
+      - api
+
+volumes:
+  data:
+  certificates:

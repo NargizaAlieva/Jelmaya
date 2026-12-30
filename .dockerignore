@@ -1,0 +1,8 @@
+*
+!backend
+!frontend
+!deploy
+!requirements.txt
+**/__pycache__
+frontend/node_modules
+frontend/dist
