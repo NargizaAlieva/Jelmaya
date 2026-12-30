@@ -5,7 +5,7 @@ RAW_DIR = DATA_DIR / "raw"
 RUNS_DIR = DATA_DIR / "runs"
 
 MODEL = "ifs"
-RESOLUTION = "0p25"
+RESOLUTION = "0p1"
 SOURCES = ("ecmwf", "aws", "azure", "google")
 
 PARAMS = ("10u", "10v", "2t")

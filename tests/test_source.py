@@ -37,3 +37,10 @@ def test_download_drops_partial_file_before_retry(tmp_path):
 def test_all_sources_failing_raises():
     with pytest.raises(RuntimeError):
         ecmwf.latest_run(sources=("broken",), client_factory=FakeClient)
+
+
+def test_request_asks_only_for_surface_fields():
+    request = ecmwf.build_request()
+    assert request["levtype"] == "sfc"
+    assert request["param"] == ["10u", "10v", "2t"]
+    assert request["step"][-1] == 72

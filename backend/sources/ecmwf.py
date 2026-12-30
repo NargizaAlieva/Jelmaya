@@ -18,7 +18,12 @@ def make_client(source):
 
 
 def build_request():
-    return {"type": "fc", "step": list(config.STEPS), "param": list(config.PARAMS)}
+    return {
+        "type": "fc",
+        "levtype": "sfc",
+        "step": list(config.STEPS),
+        "param": list(config.PARAMS),
+    }
 
 
 def first_successful(action, sources):
