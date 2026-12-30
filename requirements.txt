@@ -1,5 +1,8 @@
-ecmwf-opendata==0.3.35
 eccodes==2.51.0
+ecmwf-opendata==0.3.35
+fastapi==0.170.7
+httpx2==2.18.4
 numpy==2.6.0
 pillow==13.0.0
 pytest==9.2.0
+uvicorn==0.58.0
