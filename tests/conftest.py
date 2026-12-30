@@ -1,0 +1,40 @@
+from datetime import datetime
+
+import numpy as np
+import pytest
+
+from backend import config
+from backend.processing import encode
+from backend.processing.decode import Field, Grid
+
+GRID = Grid(width=3, height=2, north=43.0, west=74.0, dx=0.5, dy=0.5)
+
+
+def publish_run(run, warmer=0.0):
+    run_dir = config.RUNS_DIR / run.strftime("%Y%m%d%H")
+    run_dir.mkdir(parents=True)
+    steps = (0, 3)
+    base = np.arange(6, dtype=np.float32).reshape(2, 3)
+    writer = encode.PointWriter(run_dir, GRID, steps)
+    for step in steps:
+        fields = {"10u": base * 0 + 3, "10v": base * 0 + 4, "2t": base + step + warmer}
+        for param, values in fields.items():
+            writer.write(Field(param, step, GRID, values))
+        encode.write_layer(run_dir, "wind", step, [fields["10u"], fields["10v"]])
+        encode.write_layer(run_dir, "temperature", step, [fields["2t"]])
+    writer.close()
+    encode.write_meta(run_dir, run, GRID, steps)
+    return run_dir
+
+
+@pytest.fixture
+def empty_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUNS_DIR", tmp_path / "runs")
+    return config.RUNS_DIR
+
+
+@pytest.fixture
+def runs(empty_data):
+    publish_run(datetime(2026, 12, 30, 0))
+    publish_run(datetime(2026, 12, 30, 18), warmer=10.0)
+    return empty_data
