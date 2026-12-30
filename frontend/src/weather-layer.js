@@ -1,9 +1,10 @@
 import { gridBounds, outlineMesh } from "./geo.js";
 import { paletteRange, rampPixels } from "./palettes.js";
+import { createProgram, uniformLocations } from "./webgl.js";
 
 const VERTEX = `#version 300 es
 uniform mat4 u_matrix;
-in vec2 a_position;
+layout(location = 0) in vec2 a_position;
 out vec2 v_mercator;
 void main() {
   v_mercator = a_position;
@@ -50,29 +51,6 @@ const UNIFORMS = [
   "u_opacity",
 ];
 
-function compile(gl, type, source) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    throw new Error(gl.getShaderInfoLog(shader));
-  }
-  return shader;
-}
-
-function createProgram(gl) {
-  const program = gl.createProgram();
-  const shaders = [compile(gl, gl.VERTEX_SHADER, VERTEX), compile(gl, gl.FRAGMENT_SHADER, FRAGMENT)];
-  shaders.forEach((shader) => gl.attachShader(program, shader));
-  gl.bindAttribLocation(program, 0, "a_position");
-  gl.linkProgram(program);
-  shaders.forEach((shader) => gl.deleteShader(shader));
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error(gl.getProgramInfoLog(program));
-  }
-  return program;
-}
-
 function createTexture(gl) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -101,10 +79,8 @@ export class WeatherLayer {
 
   onAdd(map, gl) {
     this.map = map;
-    this.program = createProgram(gl);
-    this.uniforms = Object.fromEntries(
-      UNIFORMS.map((name) => [name, gl.getUniformLocation(this.program, name)]),
-    );
+    this.program = createProgram(gl, VERTEX, FRAGMENT);
+    this.uniforms = uniformLocations(gl, this.program, UNIFORMS);
     this.data = createTexture(gl);
     this.ramp = createTexture(gl);
     this.positions = gl.createBuffer();
