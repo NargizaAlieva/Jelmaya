@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pytest
+import requests
 
 from backend.sources import ecmwf
 
@@ -44,3 +45,18 @@ def test_request_asks_only_for_surface_fields():
     assert request["levtype"] == "sfc"
     assert request["param"] == ["10u", "10v", "2t", "10fg", "tp", "tcc", "msl"]
     assert request["step"][-1] == 72
+
+
+def test_every_request_has_a_time_limit(monkeypatch):
+    seen = []
+
+    def send(self, method, url, **options):
+        seen.append(options["timeout"])
+        raise requests.ConnectTimeout()
+
+    monkeypatch.setattr(requests.Session, "request", send)
+    session = ecmwf.make_client("google").session
+    for options in ({}, {"timeout": None}, {"timeout": 5}):
+        with pytest.raises(requests.ConnectTimeout):
+            session.get("https://example.test", **options)
+    assert seen == [ecmwf.TIMEOUT, ecmwf.TIMEOUT, 5]

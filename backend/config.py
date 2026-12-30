@@ -12,7 +12,7 @@ LOCK_FILE = DATA_DIR / "update.lock"
 
 MODEL = "ifs"
 RESOLUTION = "0p1"
-SOURCES = ("ecmwf", "aws", "azure", "google")
+SOURCES = ("ecmwf", "google", "aws", "azure")
 
 PARAMS = ("10u", "10v", "2t", "10fg", "tp", "tcc", "msl")
 STEPS = tuple(range(3, 73, 3))

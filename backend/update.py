@@ -92,6 +92,18 @@ def remove_old_runs(runs_dir, keep):
         shutil.rmtree(trash, ignore_errors=True)
 
 
+def is_complete(name):
+    return set(config.LAYERS) <= set(storage.load_meta(name)["layers"])
+
+
+def replace_run(temp_dir, final_dir):
+    trash = final_dir.with_name(f"{TEMP_PREFIX}old-{final_dir.name}")
+    if final_dir.exists():
+        final_dir.rename(trash)
+    temp_dir.rename(final_dir)
+    shutil.rmtree(trash, ignore_errors=True)
+
+
 def update(keep_raw=False):
     with lock.exclusive(config.LOCK_FILE):
         publish_latest(keep_raw)
@@ -104,7 +116,8 @@ def update(keep_raw=False):
 def publish_latest(keep_raw):
     run = ecmwf.latest_run()
     published = storage.list_runs()
-    if published and published[0] >= run_id(run):
+    newer = published and published[0] > run_id(run)
+    if newer or (run_id(run) in published and is_complete(run_id(run))):
         log.info("Новых запусков нет, последний: %s", published[0])
         return
 
@@ -121,7 +134,7 @@ def publish_latest(keep_raw):
         ecmwf.download(run, partial_path)
         log.info("Обрабатываю %s", grib_path.name)
         process(partial_path, temp_dir, run)
-        temp_dir.rename(final_dir)
+        replace_run(temp_dir, final_dir)
         if keep_raw:
             partial_path.replace(grib_path)
     finally:

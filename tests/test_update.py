@@ -144,3 +144,17 @@ def test_second_update_is_refused_while_first_runs(small_forecast):
             update.update()
     update.update()
     assert len(small_forecast) == 1
+
+
+def test_run_without_new_layers_is_downloaded_again(small_forecast):
+    update.update()
+    path = config.RUNS_DIR / "2026123000" / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    layers = dict(meta["layers"])
+    del meta["layers"]["pressure"]
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+    update.update()
+
+    assert storage.load_meta("2026123000")["layers"] == layers
+    assert [item.name for item in config.RUNS_DIR.iterdir()] == ["2026123000"]

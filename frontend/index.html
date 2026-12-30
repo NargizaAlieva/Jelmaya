@@ -43,11 +43,7 @@
       </div>
       <div class="source">
         <span id="run"></span>
-        <span>
-          This service is based on data and products of the European Centre for Medium-Range Weather
-          Forecasts (ECMWF).
-        </span>
-        <button type="button" id="open-about">О данных</button>
+        <button type="button" id="open-about" aria-label="О данных" title="О данных">i</button>
       </div>
     </footer>
 
@@ -71,6 +67,10 @@
     <dialog id="about">
       <h2>О данных</h2>
       <p>
+        This service is based on data and products of the European Centre for Medium-Range Weather
+        Forecasts (ECMWF).
+      </p>
+      <p>
         Copyright © <span id="year"></span> European Centre for Medium-Range Weather Forecasts (ECMWF).
         Источник: <a href="https://www.ecmwf.int">www.ecmwf.int</a>.
       </p>
@@ -87,6 +87,12 @@
         убытки или ущерб от их использования.
       </p>
       <p>Это расчёт модели, а не измерения. В горах погода может заметно отличаться от прогноза.</p>
+      <p>
+        Карта: <a href="https://openfreemap.org">OpenFreeMap</a>,
+        <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>, данные
+        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Рельеф:
+        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>.
+      </p>
       <form method="dialog"><button>Закрыть</button></form>
     </dialog>
 

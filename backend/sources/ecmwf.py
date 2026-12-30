@@ -6,15 +6,29 @@ from backend import config
 
 log = logging.getLogger(__name__)
 
+TIMEOUT = (10, 60)
+
+
+def limit_waiting(session):
+    send = session.request
+
+    def request(method, url, **options):
+        options["timeout"] = options.get("timeout") or TIMEOUT
+        return send(method, url, **options)
+
+    session.request = request
+
 
 def make_client(source):
-    return Client(
+    client = Client(
         source=source,
         model=config.MODEL,
         resol=config.RESOLUTION,
-        maximum_retries=3,
-        retry_after=10,
+        maximum_retries=2,
+        retry_after=5,
     )
+    limit_waiting(client.session)
+    return client
 
 
 def build_request():

@@ -1,5 +1,4 @@
 import {
-  AttributionControl,
   Map as MapView,
   Marker,
   NavigationControl,
@@ -275,7 +274,6 @@ const map = new MapView({
   attributionControl: false,
 });
 map.touchZoomRotate.disableRotation();
-map.addControl(new AttributionControl({ compact: false }), "bottom-right");
 map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
 
 try {
