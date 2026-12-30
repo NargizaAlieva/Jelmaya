@@ -43,6 +43,7 @@ def empty_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "ARCHIVE_DIR", tmp_path / "archive")
     monkeypatch.setattr(config, "OBSERVATIONS_DIR", tmp_path / "observations")
     monkeypatch.setattr(config, "ACCURACY_FILE", tmp_path / "accuracy.json")
+    monkeypatch.setattr(config, "CORRECTIONS_FILE", tmp_path / "corrections.json")
     monkeypatch.setattr(config, "LOCK_FILE", tmp_path / "update.lock")
     return config.RUNS_DIR
 

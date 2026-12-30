@@ -6,6 +6,8 @@ RUNS_DIR = DATA_DIR / "runs"
 ARCHIVE_DIR = DATA_DIR / "archive"
 OBSERVATIONS_DIR = DATA_DIR / "observations"
 ACCURACY_FILE = DATA_DIR / "accuracy.json"
+CORRECTIONS_FILE = DATA_DIR / "corrections.json"
+PAID_CHAT_ALLOWED = False
 LOCK_FILE = DATA_DIR / "update.lock"
 
 MODEL = "ifs"

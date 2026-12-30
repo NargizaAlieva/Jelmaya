@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
-from backend import archive, config, observations
+from backend import archive, config, correct, observations
 from backend.forecast import OutsideRegion, nearest_cell, wind
 
 log = logging.getLogger(__name__)
@@ -73,6 +73,9 @@ def compare(run_id, now):
             pair = {
                 "station": station,
                 "name": seen["name"],
+                "lat": seen["lat"],
+                "lon": seen["lon"],
+                "date": f"{valid:%Y-%m-%d}",
                 "day": lead_day(step),
                 "temperature": difference(temperature, seen["temperature"]),
                 "temperature_naive": difference(before.get("temperature"), seen["temperature"]),
@@ -110,8 +113,7 @@ def group(pairs, key):
     return dict(sorted(groups.items()))
 
 
-def build_report(runs, now):
-    pairs = [pair for run_id in runs for pair in compare(run_id, now)]
+def build_report(runs, now, pairs):
     names = ("temperature", "wind", "direction")
     return {
         "created": now.strftime("%Y-%m-%dT%H:%MZ"),
@@ -140,7 +142,11 @@ def refresh(now=None):
     added = observations.collect(needed_moments(runs, now), now)
     if added == 0 and config.ACCURACY_FILE.exists():
         return json.loads(config.ACCURACY_FILE.read_text(encoding="utf-8"))
-    report = build_report(runs, now)
+    pairs = [pair for run_id in runs for pair in compare(run_id, now)]
+    learned = correct.train(pairs)
+    correct.save(learned)
+    report = build_report(runs, now, pairs)
+    report["corrections"] = learned
     config.ACCURACY_FILE.write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -158,6 +164,27 @@ def table(rows):
     return "\n".join(
         "  ".join(value.ljust(width) for value, width in zip(row, widths)).rstrip() for row in rows
     )
+
+
+def format_corrections(learned):
+    if not learned:
+        return (
+            f"Поправок пока нет: нужны сравнения минимум за {correct.MIN_DAYS} дней, "
+            "на которых поправка действительно уменьшает ошибку"
+        )
+    rows = [("Поправки", "Темп. до", "после", "Ветер до", "после")]
+    for item in learned.values():
+        temperature, speed = item.get("temperature"), item.get("wind")
+        rows.append(
+            (
+                item["name"],
+                cell(temperature, "error_before"),
+                cell(temperature, "error_after"),
+                cell(speed, "error_before"),
+                cell(speed, "error_after"),
+            )
+        )
+    return table(rows)
 
 
 def format_report(report):
@@ -200,6 +227,7 @@ def format_report(report):
             )
         )
     lines.append(table(rows))
+    lines += ["", format_corrections(report.get("corrections"))]
     return "\n".join(lines)
 
 
