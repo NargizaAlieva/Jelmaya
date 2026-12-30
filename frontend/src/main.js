@@ -1,0 +1,227 @@
+import {
+  AttributionControl,
+  Map as MapView,
+  Marker,
+  NavigationControl,
+  setWorkerUrl,
+} from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+import "./style.css";
+import { createImageLoader, fetchOutline, fetchPoint, fetchRuns } from "./api.js";
+import { layerAboveWeather, loadBasemap } from "./basemap.js";
+import { isInside } from "./geo.js";
+import { PALETTES, cssGradient, paletteRange } from "./palettes.js";
+import { PointPanel } from "./point-panel.js";
+import { formatMoment, isStale, nearestStepIndex, stepDate, utcOffset } from "./time.js";
+import { WeatherLayer } from "./weather-layer.js";
+
+const FRAME_DELAY = 700;
+const REGION = [46.49, 35.13, 87.32, 55.44];
+const ZOOM_LIMITS = { minZoom: 2.5, maxZoom: 12 };
+const VIEW_LIMITS = [[34, 26], [100, 62]];
+
+const find = (id) => document.getElementById(id);
+const notice = find("notice");
+const slider = find("step");
+const playButton = find("play");
+const layerButtons = [...document.querySelectorAll("[data-layer]")];
+
+const loadImage = createImageLoader();
+const panel = new PointPanel(find("point"));
+const marker = new Marker({ color: "#1b2430" });
+const state = { run: null, outline: null, weather: null, layer: "wind", index: 0, frameRequest: 0, pointRequest: 0, playing: false };
+
+function showNotice(message) {
+  notice.textContent = message;
+  notice.hidden = false;
+}
+
+function currentStep() {
+  return state.run.steps[state.index];
+}
+
+function renderLegend() {
+  const palette = PALETTES[state.layer];
+  const [low, high] = paletteRange(palette);
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  bar.style.background = cssGradient(palette);
+  const ticks = document.createElement("div");
+  ticks.className = "ticks";
+  for (const value of palette.ticks) {
+    if (value === high) continue;
+    const tick = document.createElement("span");
+    tick.textContent = value;
+    tick.style.left = `${((value - low) / (high - low)) * 100}%`;
+    ticks.append(tick);
+  }
+  const unit = document.createElement("span");
+  unit.className = "unit";
+  unit.textContent = palette.unit;
+  ticks.append(unit);
+  find("legend").replaceChildren(bar, ticks);
+}
+
+function renderControls() {
+  const text = formatMoment(stepDate(state.run.run, currentStep()));
+  find("moment").textContent = text;
+  slider.value = state.index;
+  slider.setAttribute("aria-valuetext", text);
+  for (const button of layerButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.layer === state.layer));
+  }
+  panel.highlight(currentStep());
+}
+
+async function showFrame() {
+  const request = (state.frameRequest += 1);
+  const { run, layer } = state;
+  renderControls();
+  try {
+    const image = await loadImage(run.id, layer, currentStep());
+    if (request !== state.frameRequest) return;
+    state.weather.show({
+      image,
+      grid: run.grid,
+      palette: PALETTES[layer],
+      values: run.layers[layer],
+      vector: layer === "wind",
+    });
+  } catch (error) {
+    if (request !== state.frameRequest) return;
+    stop();
+    showNotice(error.message);
+  }
+}
+
+function stop() {
+  state.playing = false;
+  playButton.textContent = "Пуск";
+}
+
+async function play() {
+  state.playing = true;
+  playButton.textContent = "Пауза";
+  while (state.playing) {
+    state.index = (state.index + 1) % state.run.steps.length;
+    await Promise.all([
+      showFrame(),
+      new Promise((resolve) => {
+        setTimeout(resolve, FRAME_DELAY);
+      }),
+    ]);
+  }
+}
+
+async function openPoint({ lng, lat }) {
+  const request = (state.pointRequest += 1);
+  marker.setLngLat([lng, lat]).addTo(map);
+  panel.open(lat, lng);
+  if (!isInside(state.outline, lng, lat)) {
+    panel.showError("Прогноз доступен только для стран Средней Азии");
+    return;
+  }
+  try {
+    const forecast = await fetchPoint(state.run.id, lat, lng);
+    if (request === state.pointRequest) panel.showForecast(forecast, state.run.run, currentStep());
+  } catch (error) {
+    if (request === state.pointRequest) panel.showError(error.message);
+  }
+}
+
+function closePoint() {
+  state.pointRequest += 1;
+  marker.remove();
+  panel.close();
+}
+
+function connectControls() {
+  slider.max = state.run.steps.length - 1;
+  slider.disabled = false;
+  playButton.disabled = false;
+  slider.addEventListener("input", () => {
+    stop();
+    state.index = Number(slider.value);
+    showFrame();
+  });
+  playButton.addEventListener("click", () => (state.playing ? stop() : play()));
+  for (const button of layerButtons) {
+    button.disabled = false;
+    button.addEventListener("click", () => {
+      state.layer = button.dataset.layer;
+      renderLegend();
+      showFrame();
+    });
+  }
+  map.on("click", (event) => openPoint(event.lngLat));
+}
+
+function freeArea() {
+  const margin = 24;
+  return {
+    top: document.querySelector("header").offsetHeight + margin,
+    bottom: document.querySelector("footer").offsetHeight + 2 * margin,
+    left: margin,
+    right: margin,
+  };
+}
+
+function trackFooterHeight() {
+  const footer = document.querySelector("footer");
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--footer-height", `${footer.offsetHeight + 16}px`);
+  }).observe(footer);
+}
+
+setWorkerUrl(workerUrl);
+playButton.disabled = true;
+layerButtons.forEach((button) => {
+  button.disabled = true;
+});
+find("year").textContent = new Date().getFullYear();
+find("open-about").addEventListener("click", () => find("about").showModal());
+find("close-point").addEventListener("click", closePoint);
+trackFooterHeight();
+renderLegend();
+
+const basemap = await loadBasemap();
+if (!basemap.available) showNotice("Подложка карты недоступна, показаны только данные прогноза");
+
+const map = new MapView({
+  container: "map",
+  style: basemap.style,
+  ...ZOOM_LIMITS,
+  bounds: REGION,
+  fitBoundsOptions: { padding: freeArea() },
+  maxBounds: VIEW_LIMITS,
+  dragRotate: false,
+  pitchWithRotate: false,
+  renderWorldCopies: false,
+  attributionControl: false,
+});
+map.touchZoomRotate.disableRotation();
+map.addControl(new AttributionControl({ compact: false }), "bottom-right");
+map.addControl(new NavigationControl({ showCompass: false }), "bottom-left");
+
+try {
+  const [runs, outline] = await Promise.all([fetchRuns(), fetchOutline(), map.once("load")]);
+  if (runs.length === 0) {
+    showNotice("Прогноз ещё не загружен");
+  } else {
+    const now = new Date();
+    [state.run] = runs;
+    state.index = nearestStepIndex(state.run.run, state.run.steps, now);
+    find("run").textContent =
+      `Прогноз от ${formatMoment(new Date(state.run.run))}, время местное (${utcOffset(now)})`;
+    if (isStale(state.run.run, now)) showNotice("Прогноз устарел: новые данные давно не загружались");
+    state.outline = outline;
+    state.weather = new WeatherLayer("weather", outline);
+    map.addLayer(state.weather, layerAboveWeather(map));
+    connectControls();
+    await showFrame();
+  }
+} catch (error) {
+  showNotice(error.message);
+}

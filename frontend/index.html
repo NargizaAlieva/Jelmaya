@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Карта ветра и температуры в Средней Азии" />
+    <title>Jelmaya: погода в Средней Азии</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="map"></div>
+
+    <header class="card">
+      <h1>Jelmaya</h1>
+      <div class="layers" role="group" aria-label="Слой карты">
+        <button type="button" data-layer="wind">Ветер</button>
+        <button type="button" data-layer="temperature">Температура</button>
+      </div>
+    </header>
+
+    <p id="notice" class="card" role="status" hidden></p>
+
+    <aside id="point" class="card" aria-label="Прогноз в точке" hidden>
+      <div class="heading">
+        <h2></h2>
+        <button type="button" id="close-point" aria-label="Закрыть">×</button>
+      </div>
+      <div class="content" tabindex="0"></div>
+    </aside>
+
+    <footer class="card">
+      <div class="timeline">
+        <button type="button" id="play">Пуск</button>
+        <output id="moment" for="step"></output>
+        <input type="range" id="step" min="0" max="0" value="0" aria-label="Время прогноза" disabled />
+        <div id="legend"></div>
+      </div>
+      <div class="source">
+        <span id="run"></span>
+        <span>
+          This service is based on data and products of the European Centre for Medium-Range Weather
+          Forecasts (ECMWF).
+        </span>
+        <button type="button" id="open-about">О данных</button>
+      </div>
+    </footer>
+
+    <dialog id="about">
+      <h2>О данных</h2>
+      <p>
+        Copyright © <span id="year"></span> European Centre for Medium-Range Weather Forecasts (ECMWF).
+        Источник: <a href="https://www.ecmwf.int">www.ecmwf.int</a>.
+      </p>
+      <p>
+        Данные ECMWF опубликованы по лицензии
+        <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 International (CC BY 4.0)</a>.
+      </p>
+      <p>
+        Данные изменены: вырезан регион, переведены единицы измерения, значения перекодированы и
+        сглажены для показа на карте.
+      </p>
+      <p>
+        ECMWF не несёт ответственности за ошибки и пропуски в данных, за их доступность и за любые
+        убытки или ущерб от их использования.
+      </p>
+      <p>Это расчёт модели, а не измерения. В горах погода может заметно отличаться от прогноза.</p>
+      <form method="dialog"><button>Закрыть</button></form>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
