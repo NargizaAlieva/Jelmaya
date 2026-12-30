@@ -172,9 +172,17 @@ footer {
 
 .timeline {
   display: grid;
-  grid-template-columns: auto 190px minmax(120px, 1fr) 240px;
+  grid-template-columns: auto auto 170px minmax(120px, 1fr) 240px;
   align-items: center;
   gap: 14px;
+}
+
+.particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 #play {
@@ -255,7 +263,7 @@ dialog h2 {
 
 @media (max-width: 760px) {
   .timeline {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto auto 1fr;
     gap: 6px 12px;
   }
 
@@ -270,6 +278,10 @@ dialog h2 {
     right: 12px;
     width: auto;
     max-height: 38vh;
+  }
+
+  .maplibregl-ctrl-bottom-left {
+    bottom: calc(var(--footer-height, 110px) + 44px);
   }
 
   header {

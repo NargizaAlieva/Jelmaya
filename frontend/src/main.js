@@ -13,25 +13,40 @@ import { createImageLoader, fetchOutline, fetchPoint, fetchRuns } from "./api.js
 import { layerAboveWeather, loadBasemap } from "./basemap.js";
 import { isInside } from "./geo.js";
 import { PALETTES, cssGradient, paletteRange } from "./palettes.js";
+import { ParticleCanvas } from "./particle-canvas.js";
 import { PointPanel } from "./point-panel.js";
 import { formatMoment, isStale, nearestStepIndex, stepDate, utcOffset } from "./time.js";
 import { WeatherLayer } from "./weather-layer.js";
+import { windFieldFrom } from "./wind-field.js";
 
 const FRAME_DELAY = 700;
+const MIN_FREE_HEIGHT = 160;
 const REGION = [46.49, 35.13, 87.32, 55.44];
-const ZOOM_LIMITS = { minZoom: 2.5, maxZoom: 12 };
-const VIEW_LIMITS = [[34, 26], [100, 62]];
+const ZOOM_LIMITS = { minZoom: 2, maxZoom: 12 };
+const VIEW_LIMITS = [[20, 5], [114, 74]];
 
 const find = (id) => document.getElementById(id);
 const notice = find("notice");
 const slider = find("step");
 const playButton = find("play");
+const animateButton = find("animate");
 const layerButtons = [...document.querySelectorAll("[data-layer]")];
 
 const loadImage = createImageLoader();
 const panel = new PointPanel(find("point"));
 const marker = new Marker({ color: "#1b2430" });
-const state = { run: null, outline: null, weather: null, layer: "wind", index: 0, frameRequest: 0, pointRequest: 0, playing: false };
+const state = {
+  run: null,
+  outline: null,
+  weather: null,
+  particles: null,
+  layer: "wind",
+  index: 0,
+  frameRequest: 0,
+  pointRequest: 0,
+  playback: 0,
+  playing: false,
+};
 
 function showNotice(message) {
   notice.textContent = message;
@@ -80,7 +95,11 @@ async function showFrame() {
   const { run, layer } = state;
   renderControls();
   try {
-    const image = await loadImage(run.id, layer, currentStep());
+    const step = currentStep();
+    const [image, wind] = await Promise.all([
+      loadImage(run.id, layer, step),
+      loadImage(run.id, "wind", step),
+    ]);
     if (request !== state.frameRequest) return;
     state.weather.show({
       image,
@@ -89,6 +108,7 @@ async function showFrame() {
       values: run.layers[layer],
       vector: layer === "wind",
     });
+    state.particles.setField(windFieldFrom(wind, run.grid, run.layers.wind));
   } catch (error) {
     if (request !== state.frameRequest) return;
     stop();
@@ -102,9 +122,10 @@ function stop() {
 }
 
 async function play() {
+  const playback = (state.playback += 1);
   state.playing = true;
   playButton.textContent = "Пауза";
-  while (state.playing) {
+  while (state.playing && playback === state.playback) {
     state.index = (state.index + 1) % state.run.steps.length;
     await Promise.all([
       showFrame(),
@@ -137,10 +158,20 @@ function closePoint() {
   panel.close();
 }
 
+function setAnimation(enabled) {
+  animateButton.setAttribute("aria-pressed", String(enabled));
+  if (enabled) state.particles.start();
+  else state.particles.stop();
+}
+
 function connectControls() {
   slider.max = state.run.steps.length - 1;
   slider.disabled = false;
   playButton.disabled = false;
+  animateButton.disabled = false;
+  animateButton.addEventListener("click", () => {
+    setAnimation(animateButton.getAttribute("aria-pressed") !== "true");
+  });
   slider.addEventListener("input", () => {
     stop();
     state.index = Number(slider.value);
@@ -160,12 +191,10 @@ function connectControls() {
 
 function freeArea() {
   const margin = 24;
-  return {
-    top: document.querySelector("header").offsetHeight + margin,
-    bottom: document.querySelector("footer").offsetHeight + 2 * margin,
-    left: margin,
-    right: margin,
-  };
+  const top = document.querySelector("header").offsetHeight + margin;
+  const bottom = document.querySelector("footer").offsetHeight + 2 * margin;
+  if (window.innerHeight - top - bottom < MIN_FREE_HEIGHT) return 0;
+  return { top, bottom, left: margin, right: margin };
 }
 
 function trackFooterHeight() {
@@ -177,6 +206,7 @@ function trackFooterHeight() {
 
 setWorkerUrl(workerUrl);
 playButton.disabled = true;
+animateButton.disabled = true;
 layerButtons.forEach((button) => {
   button.disabled = true;
 });
@@ -219,7 +249,9 @@ try {
     state.outline = outline;
     state.weather = new WeatherLayer("weather", outline);
     map.addLayer(state.weather, layerAboveWeather(map));
+    state.particles = new ParticleCanvas(map, outline);
     connectControls();
+    setAnimation(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     await showFrame();
   }
 } catch (error) {
