@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { summarize } from "../src/summary.js";
+import { groupByDay, summarize } from "../src/summary.js";
 
 const RUN = "2026-12-30T18:00Z";
 const ZONE = "Asia/Bishkek";
@@ -27,9 +27,9 @@ function first(changes) {
 }
 
 test("calm day is described in one sentence", () => {
-  const day = first({ 3: { temperature: -3.4 } });
+  const day = first({});
   assert.match(day.day, /31 дек/);
-  assert.equal(day.text, "От −3 до +5 °C; ясно; без осадков; ветер З до 2 м/с.");
+  assert.equal(day.text, "Ясно; без осадков; ветер З до 2 м/с.");
   assert.equal(day.warning, null);
 });
 
@@ -44,19 +44,19 @@ test("short last day is left out", () => {
 });
 
 test("past hours are not described", () => {
-  const changes = { 3: { temperature: -20 } };
+  const changes = { 3: { precipitation: 5 } };
   const [day] = summarize(forecast(changes), RUN, new Date("2026-12-31T00:00Z"), ZONE);
-  assert.match(day.text, /^\+5 °C/);
+  assert.match(day.text, /без осадков/);
   assert.deepEqual(summarize(forecast(), RUN, new Date("2027-01-05T00:00Z"), ZONE), []);
 });
 
 test("precipitation type, strength and time", () => {
-  assert.match(first({ 12: { precipitation: 4 } }).text, /утром дождь, около 4 мм/);
+  assert.match(first({ 12: { precipitation: 4 } }).text, /^Утром дождь, около 4 мм/);
   const snow = { temperature: -4, precipitation: 0.4 };
-  assert.match(first({ 3: snow, 21: snow }).text, /ночью и вечером небольшой снег, меньше 1 мм/);
+  assert.match(first({ 3: snow, 21: snow }).text, /^Ночью и вечером небольшой снег, меньше 1 мм/);
   assert.match(
     first({ 15: { temperature: 1, precipitation: 20 } }).text,
-    /днём сильный дождь или мокрый снег, около 20 мм/,
+    /^Днём сильный дождь или мокрый снег, около 20 мм/,
   );
 });
 
@@ -70,5 +70,12 @@ test("gusts and warnings", () => {
 test("old forecasts without details still work", () => {
   const hours = [{ step: 3, temperature: 0.2, wind_speed: 0, wind_direction: null }];
   const [day] = summarize({ hours }, RUN, new Date(RUN), ZONE);
-  assert.equal(day.text, "0 °C; штиль.");
+  assert.equal(day.text, "Штиль.");
+});
+
+test("days start at local midnight and know their range", () => {
+  const changes = { 3: { temperature: -7 }, 24: { temperature: 9 } };
+  const days = groupByDay(forecast(changes).hours, RUN, ZONE);
+  assert.deepEqual(days.map((day) => day.hours.length), [7, 1]);
+  assert.deepEqual([days[0].low, days[0].high, days[1].high], [-7, 5, 9]);
 });

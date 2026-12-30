@@ -54,3 +54,10 @@ export function utcOffset(date, timeZone) {
   const offset = parts.find((part) => part.type === "timeZoneName").value;
   return offset.replace("GMT", "UTC");
 }
+
+export function dayTitle(date, now, timeZone) {
+  const day = formatDay(date, timeZone);
+  if (day === formatDay(now, timeZone)) return "Сегодня";
+  if (day === formatDay(new Date(now.getTime() + 24 * HOUR), timeZone)) return "Завтра";
+  return new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", timeZone }).format(date);
+}

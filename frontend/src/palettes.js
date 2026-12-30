@@ -17,9 +17,10 @@ const SPEED = {
 };
 
 export const PALETTES = {
-  wind: SPEED,
-  gust: SPEED,
+  wind: { ...SPEED, title: "Скорость ветра" },
+  gust: { ...SPEED, title: "Порывы ветра" },
   temperature: {
+    title: "Температура",
     unit: "°C",
     trails: WHITE_TRAILS,
     ticks: [-40, -20, 0, 20, 40],
@@ -36,6 +37,7 @@ export const PALETTES = {
     ],
   },
   precipitation: {
+    title: "Осадки",
     unit: "мм/3 ч",
     trails: DARK_TRAILS,
     ticks: [0, 2, 5, 10],
@@ -50,6 +52,7 @@ export const PALETTES = {
     ],
   },
   cloud: {
+    title: "Облачность",
     unit: "%",
     trails: WHITE_TRAILS,
     ticks: [0, 25, 50, 75],
@@ -60,6 +63,7 @@ export const PALETTES = {
     ],
   },
   pressure: {
+    title: "Давление",
     unit: "гПа",
     trails: WHITE_TRAILS,
     ticks: [980, 1000, 1020, 1040],

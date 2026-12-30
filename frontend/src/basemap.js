@@ -1,3 +1,5 @@
+import { CITIES } from "./cities.js";
+
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 const TIMEOUT = 8000;
 
@@ -9,6 +11,9 @@ const EMPTY_STYLE = {
 
 const RUSSIAN_NAME = ["coalesce", ["get", "name:ru"], ["get", "name:latin"], ["get", "name"]];
 const LABEL = ["match", RUSSIAN_NAME, "Киргизия", "Кыргызстан", RUSSIAN_NAME];
+const COUNTRIES = ["Казахстан", "Киргизия", "Кыргызстан", "Узбекистан", "Таджикистан", "Туркмения", "Туркменистан"];
+const OWN_NAMES = [...CITIES.flatMap(({ name, aliases }) => [name, ...aliases.split(" ")]), ...COUNTRIES];
+const NOT_OWN = ["!", ["in", RUSSIAN_NAME, ["literal", OWN_NAMES]]];
 const BORDER_COLOR = "#3d4856";
 const WATER_COLOR = "#3f78a8";
 
@@ -46,6 +51,7 @@ function adapt(style) {
   for (const layer of style.layers) {
     const label = layer.layout?.["text-field"];
     if (label && JSON.stringify(label).includes("name")) layer.layout["text-field"] = LABEL;
+    if (/^label_(city|town|country)/.test(layer.id)) layer.filter = ["all", layer.filter, NOT_OWN];
     if (layer["source-layer"] === "boundary" && layer.id !== "boundary_3") {
       layer.paint = { ...layer.paint, "line-color": BORDER_COLOR };
     }

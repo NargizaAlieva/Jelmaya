@@ -3,49 +3,68 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Карта погоды Средней Азии: ветер, температура, осадки, облачность и давление" />
+    <meta name="theme-color" content="#0c464c" />
+    <meta name="description" content="Погода в городах Средней Азии: прогноз на три дня и карта ветра, температуры, осадков, облачности и давления" />
     <title>Jelmaya: погода в Средней Азии</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   </head>
   <body>
-    <div id="map"></div>
+    <div class="app">
+      <aside aria-label="Прогноз для места">
+        <header>
+          <img src="/logo.svg" alt="" width="36" height="36" />
+          <div>
+            <h1>Jelmaya</h1>
+            <p>Погода Средней Азии</p>
+          </div>
+          <button type="button" id="open-about" class="round" aria-label="О данных" title="О данных">i</button>
+        </header>
 
-    <header class="card">
-      <h1>Jelmaya</h1>
-      <div class="layers" role="group" aria-label="Слой карты">
-        <button type="button" data-layer="wind">Ветер</button>
-        <button type="button" data-layer="gust">Порывы</button>
-        <button type="button" data-layer="temperature">Температура</button>
-        <button type="button" data-layer="precipitation">Осадки</button>
-        <button type="button" data-layer="cloud">Облачность</button>
-        <button type="button" data-layer="pressure">Давление</button>
-      </div>
-      <button type="button" id="open-chat" hidden>Спросить о погоде</button>
-    </header>
+        <div id="search" class="search">
+          <input type="text" role="combobox" aria-expanded="false" aria-controls="cities" aria-autocomplete="list" autocomplete="off" aria-label="Город" placeholder="Найти город" />
+          <button type="button" id="locate" class="round" aria-label="Моё местоположение" title="Моё местоположение">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></svg>
+          </button>
+          <ul id="cities" role="listbox" aria-label="Города" hidden></ul>
+        </div>
 
-    <p id="notice" class="card" role="status" hidden></p>
+        <section id="now" class="now" aria-label="Погода в выбранное время"><p>Загружаю прогноз…</p></section>
+        <section id="forecast" class="forecast" aria-label="Прогноз по дням"></section>
 
-    <aside id="point" class="card" aria-label="Прогноз в точке" hidden>
-      <div class="heading">
-        <h2></h2>
-        <button type="button" id="close-point" aria-label="Закрыть">×</button>
-      </div>
-      <div class="content" tabindex="0"></div>
-    </aside>
+        <div class="foot">
+          <button type="button" id="open-chat" hidden>Спросить о погоде</button>
+          <p id="run" class="note"></p>
+        </div>
+      </aside>
 
-    <footer class="card">
-      <div class="timeline">
-        <button type="button" id="play">Пуск</button>
-        <button type="button" id="animate" aria-pressed="false">Анимация</button>
-        <output id="moment" for="step"></output>
-        <input type="range" id="step" min="0" max="0" value="0" aria-label="Время прогноза" disabled />
-        <div id="legend"></div>
-      </div>
-      <div class="source">
-        <span id="run"></span>
-        <button type="button" id="open-about" aria-label="О данных" title="О данных">i</button>
-      </div>
-    </footer>
+      <main>
+        <div class="stage">
+          <div id="map"></div>
+          <div class="layers" role="group" aria-label="Что показать на карте">
+            <button type="button" data-layer="temperature">Температура</button>
+            <button type="button" data-layer="wind">Ветер</button>
+            <button type="button" data-layer="gust">Порывы</button>
+            <button type="button" data-layer="precipitation">Осадки</button>
+            <button type="button" data-layer="cloud">Облачность</button>
+            <button type="button" data-layer="pressure">Давление</button>
+          </div>
+          <div id="legend"></div>
+          <p id="notice" role="status" hidden></p>
+        </div>
+
+        <div class="timeline">
+          <button type="button" id="play" class="round" aria-label="Показать по времени">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="start" d="M8 5v14l11-7z" /><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+          </button>
+          <output id="moment" for="step"></output>
+          <div class="track">
+            <input type="range" id="step" min="0" max="0" value="0" aria-label="Время на карте" disabled />
+            <div id="days" aria-hidden="true"></div>
+          </div>
+          <button type="button" id="animate" class="toggle" aria-pressed="false">Движение ветра</button>
+        </div>
+      </main>
+    </div>
 
     <dialog id="chat" aria-labelledby="chat-title">
       <div class="heading">
