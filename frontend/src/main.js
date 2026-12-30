@@ -21,6 +21,7 @@ import { windFieldFrom } from "./wind-field.js";
 
 const FRAME_DELAY = 700;
 const MIN_FREE_HEIGHT = 160;
+const REFRESH_EVERY = 10 * 60 * 1000;
 const REGION = [46.49, 35.13, 87.32, 55.44];
 const ZOOM_LIMITS = { minZoom: 2, maxZoom: 12 };
 const VIEW_LIMITS = [[20, 5], [114, 74]];
@@ -32,7 +33,7 @@ const playButton = find("play");
 const animateButton = find("animate");
 const layerButtons = [...document.querySelectorAll("[data-layer]")];
 
-const loadImage = createImageLoader();
+let loadImage = createImageLoader();
 const panel = new PointPanel(find("point"));
 const marker = new Marker({ color: "#1b2430" });
 const state = {
@@ -43,14 +44,38 @@ const state = {
   layer: "wind",
   index: 0,
   frameRequest: 0,
+  checkedAt: 0,
   pointRequest: 0,
   playback: 0,
   playing: false,
+  point: null,
 };
 
 function showNotice(message) {
   notice.textContent = message;
   notice.hidden = false;
+}
+
+function useRun(run, moment) {
+  state.run = run;
+  state.index = nearestStepIndex(run.run, run.steps, moment);
+  slider.max = run.steps.length - 1;
+  const now = new Date();
+  find("run").textContent =
+    `Прогноз от ${formatMoment(new Date(run.run))}, время местное (${utcOffset(now)})`;
+  if (isStale(run.run, now)) showNotice("Прогноз устарел: новые данные давно не загружались");
+  else notice.hidden = basemap.available;
+}
+
+async function refreshRun() {
+  if (document.hidden || Date.now() - state.checkedAt < REFRESH_EVERY) return;
+  state.checkedAt = Date.now();
+  const [latest] = await fetchRuns().catch(() => []);
+  if (!latest || latest.id === state.run.id) return;
+  useRun(latest, stepDate(state.run.run, currentStep()));
+  loadImage = createImageLoader();
+  await showFrame();
+  if (state.point) openPoint(state.point);
 }
 
 function currentStep() {
@@ -137,6 +162,7 @@ async function play() {
 }
 
 async function openPoint({ lng, lat }) {
+  state.point = { lng, lat };
   const request = (state.pointRequest += 1);
   marker.setLngLat([lng, lat]).addTo(map);
   panel.open(lat, lng);
@@ -153,6 +179,7 @@ async function openPoint({ lng, lat }) {
 }
 
 function closePoint() {
+  state.point = null;
   state.pointRequest += 1;
   marker.remove();
   panel.close();
@@ -165,7 +192,6 @@ function setAnimation(enabled) {
 }
 
 function connectControls() {
-  slider.max = state.run.steps.length - 1;
   slider.disabled = false;
   playButton.disabled = false;
   animateButton.disabled = false;
@@ -240,12 +266,8 @@ try {
   if (runs.length === 0) {
     showNotice("Прогноз ещё не загружен");
   } else {
-    const now = new Date();
-    [state.run] = runs;
-    state.index = nearestStepIndex(state.run.run, state.run.steps, now);
-    find("run").textContent =
-      `Прогноз от ${formatMoment(new Date(state.run.run))}, время местное (${utcOffset(now)})`;
-    if (isStale(state.run.run, now)) showNotice("Прогноз устарел: новые данные давно не загружались");
+    useRun(runs[0], new Date());
+    state.checkedAt = Date.now();
     state.outline = outline;
     state.weather = new WeatherLayer("weather", outline);
     map.addLayer(state.weather, layerAboveWeather(map));
@@ -253,6 +275,8 @@ try {
     connectControls();
     setAnimation(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     await showFrame();
+    setInterval(refreshRun, REFRESH_EVERY / 10);
+    document.addEventListener("visibilitychange", refreshRun);
   }
 } catch (error) {
   showNotice(error.message);
