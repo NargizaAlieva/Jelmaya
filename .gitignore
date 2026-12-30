@@ -4,3 +4,4 @@ __pycache__/
 /data/
 /download_wind.py
 /check_wind.py
+.claude/
