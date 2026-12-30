@@ -26,6 +26,20 @@ python -m venv .venv
 
 Каждый прогноз сохраняется в `data/archive/ГГГГ/ММ/` (около 13 МБ, до 20 ГБ в год). Архив не удаляется автоматически. Прочитать запуск: `backend.archive.load_run("2026123006")`, значения нужно умножить на `scale` из метаданных.
 
+## Проверка точности
+
+```powershell
+.venv\Scripts\python -m backend.verify
+```
+
+Прогнозы из архива за последние 30 дней сравниваются с измерениями аэропортов Средней Азии (METAR). Наблюдения сохраняются в `data/observations/`, отчёт в `data/accuracy.json`. `backend.scheduler` обновляет отчёт сам.
+
+- «Темп.», «Ветер», «Напр.»: средняя ошибка, меньше лучше.
+- «Смещение»: плюс значит, что прогноз завышает, минус занижает.
+- «Как вчера»: ошибка простого прогноза «будет как в тот же час последних известных суток». Прогноз полезен, если его ошибка меньше.
+
+Сводки METAR округлены до 1 °C. Источник хранит их недолго, поэтому прошлое старше 10 дней не загружается.
+
 ## Запуск API
 
 ```powershell
@@ -102,6 +116,8 @@ git pull && docker compose up -d --build
 ## Источник данных
 
 Прогнозы: [ECMWF Open Data](https://www.ecmwf.int/en/forecasts/datasets/open-data), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Данные обработаны: переведены единицы измерения, значения перекодированы в изображения и массивы. ECMWF не отвечает за эти данные и их обработку.
+
+Наблюдения: METAR, [Aviation Weather Center](https://aviationweather.gov) (NOAA/NWS, США).
 
 Контур стран (`frontend/public/outline.json`): © OpenStreetMap contributors, лицензия [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Обновить контур:
 

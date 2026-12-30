@@ -6,7 +6,7 @@ import time
 import urllib.error
 import urllib.request
 
-from backend import config, health, notify
+from backend import config, health, notify, verify
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +53,13 @@ def api_problem():
         return "API не отвечает"
 
 
+def check_accuracy():
+    try:
+        verify.refresh()
+    except Exception as error:
+        log.warning("Точность не проверена: %s", error)
+
+
 def next_delay(failures):
     return min(CHECK_EVERY * 2 ** max(0, failures - 1), MAX_DELAY)
 
@@ -95,6 +102,7 @@ def run_forever():
         if error:
             log.error("Обновление не удалось (%s подряд): %s", failures, error)
         reporter.report(find_problems(failures, error), time.monotonic())
+        check_accuracy()
         time.sleep(next_delay(failures))
 
 

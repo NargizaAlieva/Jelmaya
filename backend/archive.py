@@ -34,7 +34,12 @@ def save_missing():
     return [save_run(run_id) for run_id in storage.list_runs() if not archive_path(run_id).exists()]
 
 
-def load_run(run_id):
+def load_meta(run_id):
+    return load_run(run_id, ())[0]
+
+
+def load_run(run_id, names=None):
     with np.load(archive_path(run_id), allow_pickle=False) as data:
         meta = json.loads(str(data["meta"]))
-        return meta, {name: data[name] for name in meta["variables"]}
+        wanted = meta["variables"] if names is None else names
+        return meta, {name: data[name] for name in wanted}
