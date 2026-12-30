@@ -9,8 +9,16 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 import "./style.css";
-import { createImageLoader, fetchOutline, fetchPoint, fetchRuns } from "./api.js";
+import {
+  createImageLoader,
+  fetchChatEnabled,
+  fetchOutline,
+  fetchPoint,
+  fetchRuns,
+  sendQuestion,
+} from "./api.js";
 import { layerAboveWeather, loadBasemap } from "./basemap.js";
+import { ChatWindow } from "./chat-window.js";
 import { isInside } from "./geo.js";
 import { PALETTES, cssGradient, paletteRange } from "./palettes.js";
 import { ParticleCanvas } from "./particle-canvas.js";
@@ -215,6 +223,14 @@ function connectControls() {
   map.on("click", (event) => openPoint(event.lngLat));
 }
 
+async function connectChat() {
+  if (!(await fetchChatEnabled().catch(() => false))) return;
+  const place = () => state.point && { lat: state.point.lat, lon: state.point.lng };
+  const chat = new ChatWindow(find("chat"), { send: sendQuestion, place });
+  find("open-chat").hidden = false;
+  find("open-chat").addEventListener("click", () => chat.open());
+}
+
 function freeArea() {
   const margin = 24;
   const top = document.querySelector("header").offsetHeight + margin;
@@ -274,6 +290,7 @@ try {
     map.addLayer(state.weather, layerAboveWeather(map));
     state.particles = new ParticleCanvas(map, outline);
     connectControls();
+    connectChat();
     setAnimation(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     await showFrame();
     setInterval(refreshRun, REFRESH_EVERY / 10);

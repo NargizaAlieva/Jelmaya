@@ -45,6 +45,20 @@ export async function fetchPoint(run, lat, lon) {
   return (await request(`/api/point?${query}`)).json();
 }
 
+export async function fetchChatEnabled() {
+  if (FROM_FILES) return false;
+  return (await (await request("/api/chat")).json()).enabled;
+}
+
+export async function sendQuestion(question) {
+  const response = await request("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(question),
+  });
+  return (await response.json()).answer;
+}
+
 export function createImageLoader() {
   const cache = new Map();
   return (run, layer, step) => {

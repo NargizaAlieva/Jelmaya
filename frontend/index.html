@@ -20,6 +20,7 @@
         <button type="button" data-layer="cloud">Облачность</button>
         <button type="button" data-layer="pressure">Давление</button>
       </div>
+      <button type="button" id="open-chat" hidden>Спросить о погоде</button>
     </header>
 
     <p id="notice" class="card" role="status" hidden></p>
@@ -49,6 +50,23 @@
         <button type="button" id="open-about">О данных</button>
       </div>
     </footer>
+
+    <dialog id="chat" aria-labelledby="chat-title">
+      <div class="heading">
+        <h2 id="chat-title">Вопрос о погоде</h2>
+        <button type="button" class="close" aria-label="Закрыть">×</button>
+      </div>
+      <p class="place note"></p>
+      <div class="log" role="log" tabindex="0"></div>
+      <form>
+        <input type="text" maxlength="300" required autocomplete="off" aria-label="Ваш вопрос" placeholder="Нужен ли завтра зонт в Бишкеке?" />
+        <button type="submit">Спросить</button>
+      </form>
+      <p class="note">
+        Отвечает ИИ Claude компании Anthropic, он может ошибаться. Вопрос и выбранная точка
+        отправляются в Anthropic: не пишите личные данные.
+      </p>
+    </dialog>
 
     <dialog id="about">
       <h2>О данных</h2>

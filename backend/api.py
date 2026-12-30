@@ -1,9 +1,10 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
-from backend import forecast, health, storage
+from backend import chat, correct, forecast, health, storage
 
 app = FastAPI(title="Jelmaya API")
 
@@ -53,4 +54,43 @@ def get_point(
         if not available:
             raise HTTPException(status_code=503, detail="Прогноз ещё не загружен")
         run = available[0]
-    return forecast.point_forecast(run, lat, lon)
+    point = forecast.point_forecast(run, lat, lon)
+    return correct.apply(point, correct.correction_for(correct.load(), lat, lon))
+
+
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class Place(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class Question(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+    history: list[Turn] = Field(default=[], max_length=6)
+    place: Place | None = None
+    utc_offset: float = Field(default=6, ge=-12, le=14)
+
+
+@app.exception_handler(chat.ChatError)
+def handle_chat_error(request: Request, error: chat.ChatError):
+    return JSONResponse(status_code=error.status, content={"detail": str(error)})
+
+
+@app.get("/api/chat")
+def get_chat(response: Response):
+    response.headers["Cache-Control"] = "no-cache"
+    return {"enabled": chat.settings() is not None}
+
+
+@app.post("/api/chat")
+def post_chat(question: Question, request: Request):
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    visitor = forwarded or (request.client.host if request.client else "")
+    place = question.place and (question.place.lat, question.place.lon)
+    history = [turn.model_dump() for turn in question.history]
+    answer = chat.ask(question.text, history, place, question.utc_offset, visitor)
+    return {"answer": answer}
