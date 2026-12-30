@@ -9,6 +9,14 @@ export function mercatorY(lat) {
   return 0.5 - Math.log(Math.tan(Math.PI / 4 + radians / 2)) / (2 * Math.PI);
 }
 
+export function longitudeAt(x) {
+  return x * 360 - 180;
+}
+
+export function latitudeAt(y) {
+  return (Math.atan(Math.exp(Math.PI * (1 - 2 * y))) * 360) / Math.PI - 90;
+}
+
 export function gridBounds(grid) {
   return {
     west: grid.west,

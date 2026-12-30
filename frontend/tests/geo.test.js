@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { compassPoint, gridBounds, isInside, mercatorX, mercatorY, outlineMesh } from "../src/geo.js";
+import {
+  compassPoint,
+  gridBounds,
+  isInside,
+  latitudeAt,
+  longitudeAt,
+  mercatorX,
+  mercatorY,
+  outlineMesh,
+} from "../src/geo.js";
 
 const OUTLINE = JSON.parse(await readFile(new URL("../public/outline.json", import.meta.url)));
 
@@ -12,6 +21,11 @@ test("mercator matches known points", () => {
   assert.equal(mercatorX(0), 0.5);
   assert.ok(Math.abs(mercatorY(0) - 0.5) < 1e-12);
   assert.ok(Math.abs(mercatorY(85.0511287798) - 0) < 1e-9);
+});
+
+test("mercator converts back to degrees", () => {
+  assert.ok(Math.abs(latitudeAt(mercatorY(42.87)) - 42.87) < 1e-9);
+  assert.ok(Math.abs(longitudeAt(mercatorX(74.59)) - 74.59) < 1e-9);
 });
 
 test("grid bounds cover the region", () => {
