@@ -17,11 +17,19 @@ def publish_run(run, warmer=0.0):
     base = np.arange(6, dtype=np.float32).reshape(2, 3)
     writer = encode.PointWriter(run_dir, GRID, steps)
     for step in steps:
-        fields = {"10u": base * 0 + 3, "10v": base * 0 + 4, "2t": base + step + warmer}
+        fields = {
+            "10u": base * 0 + 3,
+            "10v": base * 0 + 4,
+            "2t": base + step + warmer,
+            "10fg": base * 0 + 9.5,
+            "tp": base / 10,
+            "tcc": base * 20,
+            "msl": base + 1020.4,
+        }
         for param, values in fields.items():
             writer.write(Field(param, step, GRID, values))
-        encode.write_layer(run_dir, "wind", step, [fields["10u"], fields["10v"]])
-        encode.write_layer(run_dir, "temperature", step, [fields["2t"]])
+        for layer, spec in config.LAYERS.items():
+            encode.write_layer(run_dir, layer, step, [fields[param] for param in spec["params"]])
     writer.close()
     encode.write_meta(run_dir, run, GRID, steps)
     return run_dir

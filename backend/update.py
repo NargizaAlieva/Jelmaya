@@ -3,7 +3,7 @@ import logging
 import shutil
 
 from backend import archive, config, lock, storage
-from backend.processing import decode, encode
+from backend.processing import accumulate, decode, encode
 from backend.processing.region import CENTRAL_ASIA, crop
 from backend.sources import ecmwf
 
@@ -17,38 +17,57 @@ def run_id(run):
     return run.strftime("%Y%m%d%H")
 
 
+class RunWriter:
+    def __init__(self, run_dir, grid, steps):
+        self.run_dir = run_dir
+        self.grid = grid
+        self.points = encode.PointWriter(run_dir, grid, steps)
+        self.pending = {}
+
+    def write(self, field):
+        self.points.write(field)
+        for layer, spec in config.LAYERS.items():
+            if field.param not in spec["params"]:
+                continue
+            parts = self.pending.setdefault((layer, field.step), {})
+            parts[field.param] = field.values
+            if len(parts) == len(spec["params"]):
+                arrays = [parts[param] for param in spec["params"]]
+                encode.write_layer(self.run_dir, layer, field.step, arrays)
+                del self.pending[(layer, field.step)]
+
+    def close(self):
+        self.points.close()
+
+
 def process(grib_path, run_dir, run, steps=config.STEPS, region=CENTRAL_ASIA):
-    grid = None
     writer = None
     seen = set()
-    pending = {}
+    totals = {param: [] for param in config.ACCUMULATED}
     try:
         for global_field in decode.iter_fields(grib_path):
             field = crop(global_field, region)
-            if grid is None:
-                grid = field.grid
-                writer = encode.PointWriter(run_dir, grid, steps)
-            if field.grid != grid:
+            if writer is None:
+                writer = RunWriter(run_dir, field.grid, steps)
+            if field.grid != writer.grid:
                 raise ValueError("Поля лежат на разных сетках")
-            writer.write(field)
             seen.add((field.param, field.step))
-            for layer, spec in config.LAYERS.items():
-                if field.param not in spec["params"]:
-                    continue
-                parts = pending.setdefault((layer, field.step), {})
-                parts[field.param] = field.values
-                if len(parts) == len(spec["params"]):
-                    arrays = [parts[param] for param in spec["params"]]
-                    encode.write_layer(run_dir, layer, field.step, arrays)
-                    del pending[(layer, field.step)]
+            if field.param in totals:
+                totals[field.param].append(field)
+            else:
+                writer.write(field)
+
+        missing = {(param, step) for param in config.PARAMS for step in steps} - seen
+        if missing:
+            example = sorted(missing)[:3]
+            raise ValueError(f"В файле не хватает полей: {len(missing)}, например {example}")
+        for fields in totals.values():
+            for field in accumulate.split_periods(fields):
+                writer.write(field)
     finally:
         if writer is not None:
             writer.close()
-
-    missing = {(param, step) for param in config.PARAMS for step in steps} - seen
-    if missing:
-        raise ValueError(f"В файле не хватает полей: {len(missing)}, например {sorted(missing)[:3]}")
-    encode.write_meta(run_dir, run, grid, steps)
+    encode.write_meta(run_dir, run, writer.grid, steps)
 
 
 def remove_temp_dirs(runs_dir):

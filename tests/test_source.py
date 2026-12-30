@@ -42,5 +42,5 @@ def test_all_sources_failing_raises():
 def test_request_asks_only_for_surface_fields():
     request = ecmwf.build_request()
     assert request["levtype"] == "sfc"
-    assert request["param"] == ["10u", "10v", "2t"]
+    assert request["param"] == ["10u", "10v", "2t", "10fg", "tp", "tcc", "msl"]
     assert request["step"][-1] == 72

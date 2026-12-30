@@ -1,5 +1,6 @@
 import eccodes
 import numpy as np
+import pytest
 
 from backend.processing.decode import iter_fields
 
@@ -40,6 +41,19 @@ def test_temperature_is_converted_to_celsius(tmp_path):
     assert (field.grid.width, field.grid.height) == (8, 3)
     assert (field.grid.north, field.grid.west) == (45, -180)
     np.testing.assert_allclose(field.values, kelvin - 273.15, atol=0.01)
+
+
+def test_units_are_converted(tmp_path):
+    path = tmp_path / "units.grib2"
+    with path.open("wb") as file:
+        write_message(file, "msl", 3, np.full((3, 8), 101325.0))
+        write_message(file, "tp", 3, np.full((3, 8), 0.0125))
+        write_message(file, "tcc", 3, np.full((3, 8), 0.5))
+
+    fields = list(iter_fields(path))
+
+    assert [field.param for field in fields] == ["msl", "tp", "tcc"]
+    assert [float(field.values[0, 0]) for field in fields] == pytest.approx([1013.25, 12.5, 50])
 
 
 def test_grid_from_zero_longitude_is_shifted(tmp_path):

@@ -52,12 +52,12 @@ def read_field(message):
         dx=dx,
         dy=dy,
     )
-    offset = config.VARIABLES[param]["offset"]
+    spec = config.VARIABLES[param]
     return Field(
         param=param,
         step=int(eccodes.codes_get(message, "endStep")),
         grid=grid,
-        values=(values + offset).astype(np.float32),
+        values=(values * spec["factor"] + spec["offset"]).astype(np.float32),
     )
 
 

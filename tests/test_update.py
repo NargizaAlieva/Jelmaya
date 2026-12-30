@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import datetime
 
 import numpy as np
@@ -28,7 +29,25 @@ def test_process_writes_layers_and_meta(tmp_path, monkeypatch):
     assert meta["steps"] == [0, 3]
     assert (meta["grid"]["width"], meta["grid"]["west"]) == (3, -90)
     assert np.load(tmp_path / "t2m.npy").shape == (2, 3, 2)
-    assert len(list(tmp_path.glob("*.png"))) == 4
+    assert len(list(tmp_path.glob("*.png"))) == 2 * len(config.LAYERS)
+
+
+def test_precipitation_is_split_by_period(tmp_path, monkeypatch):
+    totals = {3: 1.0, 6: 1.04, 9: 4.0}
+
+    def fields(path):
+        for step in (6, 3, 9):
+            for field in fake_fields([step]):
+                if field.param == "tp":
+                    field = replace(field, values=field.values * totals[step])
+                yield field
+
+    monkeypatch.setattr(decode, "iter_fields", fields)
+
+    update.process("unused", tmp_path, RUN, steps=(3, 6, 9), region=REGION)
+
+    amounts = np.load(tmp_path / "precipitation.npy")[0, 0] * 0.1
+    np.testing.assert_allclose(amounts, [1.0, 0.0, 3.0], atol=0.01)
 
 
 def test_process_rejects_incomplete_file(tmp_path, monkeypatch):

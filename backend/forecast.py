@@ -17,6 +17,22 @@ def nearest_cell(grid, lat, lon):
     return row, col
 
 
+DETAILS = {
+    "wind_gust": ("gust", 1),
+    "precipitation": ("precipitation", 1),
+    "cloud_cover": ("cloud", None),
+    "pressure": ("pressure", 1),
+}
+
+
+def details(series, index):
+    return {
+        field: round(float(series[name][index]), digits)
+        for field, (name, digits) in DETAILS.items()
+        if name in series
+    }
+
+
 def wind(u, v):
     speed = round(float(np.hypot(u, v)), 1)
     if speed == 0:
@@ -42,6 +58,7 @@ def point_forecast(run_id, lat, lon):
                 "temperature": round(float(series["t2m"][index]), 1),
                 "wind_speed": speed,
                 "wind_direction": direction,
+                **details(series, index),
             }
         )
     return {
@@ -51,7 +68,15 @@ def point_forecast(run_id, lat, lon):
             "lat": round(grid["north"] - row * grid["dy"], 4),
             "lon": round(grid["west"] + col * grid["dx"], 4),
         },
-        "units": {"temperature": "°C", "wind_speed": "m/s", "wind_direction": "°"},
+        "units": {
+            "temperature": "°C",
+            "wind_speed": "m/s",
+            "wind_direction": "°",
+            "wind_gust": "m/s",
+            "precipitation": "mm",
+            "cloud_cover": "%",
+            "pressure": "hPa",
+        },
         "hours": hours,
         "attribution": meta["attribution"],
     }

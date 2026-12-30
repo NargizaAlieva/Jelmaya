@@ -13,7 +13,9 @@ def test_archive_keeps_exact_values(runs):
 
     meta, arrays = archive.load_run("2026123000")
     assert meta["run"] == "2026-12-30T00:00Z"
-    assert set(arrays) == set(expected) == {"u10", "v10", "t2m"}
+    assert set(arrays) == set(expected) == {
+        spec["name"] for spec in config.VARIABLES.values()
+    }
     for name, values in expected.items():
         np.testing.assert_array_equal(arrays[name], values)
 
